@@ -6,8 +6,10 @@ services:
     image: automated-security-app:latest
     container_name: automated_security_app
     restart: unless-stopped
-    ports:
-      - "${APP_PORT:-80}:80"
+    # ports:
+    #   - "${APP_PORT:-80}:80"
+    expose:
+      - "80"
     env_file:
       - .env
     environment:
