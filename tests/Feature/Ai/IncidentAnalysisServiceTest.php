@@ -9,13 +9,22 @@ use Illuminate\Support\Facades\Log;
 
 uses(RefreshDatabase::class);
 
-test('incident analysis service compiles incident context into prompt', function () {
+test('incident analysis service compiles incident context into Indonesian SOC prompt template', function () {
     $incident = Incident::factory()->create([
         'incident_id' => 'INC-12345',
         'hypervisor' => 'proxmox-node-01',
         'signature' => 'ET EXPLOIT Suspicious Command Execution',
         'severity_label' => 'high',
-        'incident_json' => ['command' => 'whoami', 'pid' => 4567],
+        'incident_json' => [
+            'rule_level' => 12,
+            'direction' => 'lateral',
+            'source_vm' => 'vm-finance-01',
+            'destination_vm' => 'vm-db-01',
+            'source_ip' => '10.20.4.114',
+            'destination_ip' => '10.20.100.25',
+            'occurrence_count' => 14,
+            'ti_status' => 'enriched_known_malicious',
+        ],
     ]);
 
     $service = app(IncidentAnalysisService::class);
@@ -24,9 +33,16 @@ test('incident analysis service compiles incident context into prompt', function
     expect($prompt->context['incident_id'])->toBe('INC-12345')
         ->and($prompt->context['hypervisor'])->toBe('proxmox-node-01')
         ->and($prompt->context['signature'])->toBe('ET EXPLOIT Suspicious Command Execution')
-        ->and($prompt->compilePrompt())->toContain('INC-12345')
-        ->and($prompt->compilePrompt())->toContain('proxmox-node-01')
-        ->and($prompt->systemPrompt)->toContain('(SOC) Analyst');
+        ->and($prompt->compilePrompt())->toContain('DATA INSIDEN:')
+        ->and($prompt->compilePrompt())->toContain('Tingkat Keparahan: high (Level 12)')
+        ->and($prompt->compilePrompt())->toContain('Arah Serangan: lateral (dari vm-finance-01 ke vm-db-01)')
+        ->and($prompt->compilePrompt())->toContain('Kategori MITRE ATT&CK: Tidak tersedia')
+        ->and($prompt->compilePrompt())->toContain('IP Sumber: 10.20.4.114 | IP Tujuan: 10.20.100.25')
+        ->and($prompt->compilePrompt())->toContain('Jumlah Kejadian Berulang: 14 kali')
+        ->and($prompt->compilePrompt())->toContain('Status Threat Intel: enriched_known_malicious')
+        ->and($prompt->systemPrompt)->toContain('Senior Security Analyst dan SOC Manager')
+        ->and($prompt->systemPrompt)->toContain('WAJIB BAHASA INDONESIA')
+        ->and($prompt->responseSchema['required'])->toContain('title');
 });
 
 test('incident analysis service analyzes and persists analysis with mock driver', function () {
@@ -69,14 +85,15 @@ test('incident analysis service analyzes and persists analysis with gemini drive
                         [
                             'type' => 'text',
                             'text' => json_encode([
-                                'summary' => 'Critical credential dumping attempt on hypervisor.',
+                                'title' => 'Upaya Pengambilan Kredensial pada Hypervisor',
+                                'summary' => 'Terdeteksi upaya pengambilan kredensial kritis pada hypervisor.',
                                 'threat_level' => 'critical',
                                 'is_false_positive' => false,
                                 'confidence_score' => 0.98,
-                                'detailed_analysis' => 'Attack pattern matches Mimikatz LSASS memory dump attempt.',
+                                'detailed_analysis' => 'Indikasi pola serangan menyerupai pencurian kredensial memori LSASS.',
                                 'recommendations' => [
-                                    'Isolate VM immediately',
-                                    'Rotate privileged credentials',
+                                    'Isolasi VM segera',
+                                    'Ganti seluruh kredensial istimewa',
                                 ],
                             ]),
                         ],
@@ -99,11 +116,12 @@ test('incident analysis service analyzes and persists analysis with gemini drive
 
     expect($analysis->provider)->toBe('gemini')
         ->and($analysis->status)->toBe('completed')
+        ->and($analysis->title)->toBe('Upaya Pengambilan Kredensial pada Hypervisor')
         ->and($analysis->threat_level)->toBe('critical')
         ->and($analysis->is_false_positive)->toBeFalse()
         ->and($analysis->confidence_score)->toBe(0.98)
         ->and($analysis->tokens_used)->toBe(240)
-        ->and($analysis->recommendations)->toContain('Isolate VM immediately');
+        ->and($analysis->recommendations)->toContain('Isolasi VM segera');
 });
 
 test('incident analysis service leaves incident unanalyzed and logs error when provider returns http error', function () {

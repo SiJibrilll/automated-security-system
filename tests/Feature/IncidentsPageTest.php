@@ -167,3 +167,23 @@ test('single incident remains unanalyzed when AI provider returns an HTTP error'
     expect($incident->fresh()->analyses)->toBeEmpty();
     $this->assertDatabaseEmpty('incident_analyses');
 });
+
+test('incidents table displays AI generated title when incident signature is missing', function () {
+    $user = User::factory()->create();
+    $incident = Incident::factory()->create([
+        'incident_id' => 'INC-NO-SIG',
+        'signature' => null,
+    ]);
+
+    IncidentAnalysis::factory()->create([
+        'incident_id' => $incident->id,
+        'status' => 'completed',
+        'title' => 'Indikasi Pergerakan Lateral SMB ke Server Database',
+    ]);
+
+    $this->actingAs($user);
+
+    Livewire::test('incidents-index')
+        ->assertSee('Indikasi Pergerakan Lateral SMB ke Server Database')
+        ->assertDontSee('Aktivitas Keamanan Tanpa Judul');
+});

@@ -24,15 +24,16 @@ class MockAiDriver extends AbstractAiDriver
         $severity = strtolower((string) ($context['severity_label'] ?? 'medium'));
 
         $mockAnalysis = [
-            'summary' => "Simulated AI Analysis for security event: {$signature}.",
+            'title' => "Indikasi Aktivitas Keamanan: {$signature}",
+            'summary' => "Simulasi analisis AI mendeteksi indikasi aktivitas mencurigakan terkait {$signature}.",
             'threat_level' => in_array($severity, ['critical', 'high', 'medium', 'low', 'info']) ? $severity : 'medium',
             'is_false_positive' => false,
             'confidence_score' => 0.95,
-            'analysis' => "Automated security analysis evaluated event [{$signature}]. Telemetry indicates typical behavioral anomaly pattern.",
+            'detailed_analysis' => "Terdeteksi upaya aktivitas anomali terkait [{$signature}]. Perlu verifikasi segera agar operasional layanan tetap aman dan tidak terganggu.",
             'recommendations' => [
-                'Review hypervisor network traffic and firewall rules.',
-                'Verify authenticity of reported process activity.',
-                'Keep host monitoring rules updated.',
+                'Periksa lalu lintas jaringan dan aturan firewall pada hypervisor terkait.',
+                'Verifikasi keabsahan aktivitas proses atau akun yang dilaporkan.',
+                'Pastikan aturan pemantauan dan pembaruan keamanan host selalu mutakhir.',
             ],
         ];
 

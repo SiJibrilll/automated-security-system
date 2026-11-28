@@ -465,10 +465,13 @@ new class extends Component
                                     </div>
                                 </td>
 
-                                {{-- 3. Signature & AI Summary snippet --}}
+                                {{-- 3. Signature / AI Title & AI Summary snippet --}}
                                 <td class="py-3 px-4 max-w-xs">
-                                    <div class="font-medium text-zinc-900 dark:text-zinc-100 truncate" title="{{ $incident->signature }}">
-                                        {{ $incident->signature ?: 'Aktivitas Keamanan Tanpa Judul' }}
+                                    @php
+                                        $displayTitle = $analysis?->title ?: $incident->signature ?: 'Aktivitas Keamanan Tanpa Judul';
+                                    @endphp
+                                    <div class="font-medium text-zinc-900 dark:text-zinc-100 truncate" title="{{ $displayTitle }}">
+                                        {{ $displayTitle }}
                                     </div>
                                     @if($analysis && $analysis->summary)
                                         <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5" title="{{ $analysis->summary }}">
@@ -681,7 +684,12 @@ new class extends Component
                                 <h4 class="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
                                     {{ __('Apa yang Sebenarnya Terjadi?') }}
                                 </h4>
-                                <p class="text-sm font-semibold text-zinc-900 dark:text-white leading-relaxed">
+                                @if($analysis->title)
+                                    <p class="text-sm font-bold text-zinc-950 dark:text-white mb-1">
+                                        {{ $analysis->title }}
+                                    </p>
+                                @endif
+                                <p class="text-sm font-medium text-zinc-800 dark:text-zinc-100 leading-relaxed">
                                     {{ $analysis->summary }}
                                 </p>
                                 @if($analysis->detailed_analysis && $analysis->detailed_analysis !== $analysis->summary)
