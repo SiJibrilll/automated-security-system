@@ -21,6 +21,10 @@ Route::middleware(['auth'])->group(function () {
 
         $analysis = $service->analyze($incident);
 
+        if (! $analysis) {
+            return response()->json(['message' => 'AI analysis failed. Incident remains unanalyzed.'], 502);
+        }
+
         return response()->json($analysis);
     });
 });

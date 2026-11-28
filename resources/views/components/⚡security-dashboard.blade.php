@@ -180,10 +180,17 @@ new class extends Component
 
         $processed = $service->analyzePendingIncidents(limit: 5);
 
-        Flux::toast(
-            variant: 'success',
-            text: "Berhasil! AI telah menganalisis {$processed->count()} insiden baru."
-        );
+        if ($processed->isEmpty()) {
+            Flux::toast(
+                variant: 'danger',
+                text: 'Gagal menganalisis insiden karena terjadi kesalahan pada layanan AI. Insiden tetap berstatus belum dianalisis.'
+            );
+        } else {
+            Flux::toast(
+                variant: 'success',
+                text: "Berhasil! AI telah menganalisis {$processed->count()} insiden baru."
+            );
+        }
 
         unset($this->stats);
         unset($this->analyses);

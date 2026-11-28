@@ -207,6 +207,15 @@ new class extends Component
 
         $analysis = $service->analyze($incident);
 
+        if (! $analysis) {
+            Flux::toast(
+                variant: 'danger',
+                text: "Gagal menganalisis insiden #{$incident->id} ({$incident->incident_id}) karena terjadi kesalahan pada layanan AI. Insiden tetap berstatus belum dianalisis."
+            );
+
+            return;
+        }
+
         Flux::toast(
             variant: 'success',
             text: "Insiden #{$incident->id} ({$incident->incident_id}) berhasil dianalisis oleh AI!"

@@ -59,20 +59,45 @@ class AnthropicAiDriver extends AbstractAiDriver
                 $errorData = $response->json();
                 $errorMessage = $errorData['error']['message'] ?? ($response->body() ?: 'Anthropic API request failed.');
 
-                Log::error('Anthropic AI API Error', [
+                Log::error('Anthropic AI HTTP Error', [
+                    'provider' => $this->getName(),
+                    'model' => $this->getModel(),
                     'status' => $response->status(),
                     'error' => $errorMessage,
+                    'endpoint' => $endpoint,
                 ]);
 
                 return AiResponse::failure(
                     "Anthropic API Error ({$response->status()}): {$errorMessage}",
                     $this->getName(),
                     $this->getModel(),
-                    $errorData ?? []
+                    is_array($errorData) ? $errorData : []
                 );
             }
 
             $data = $response->json() ?? [];
+
+            if (isset($data['error'])) {
+                $errorMessage = is_array($data['error'])
+                    ? ($data['error']['message'] ?? json_encode($data['error']))
+                    : (string) $data['error'];
+
+                Log::error('Anthropic AI Response Error', [
+                    'provider' => $this->getName(),
+                    'model' => $this->getModel(),
+                    'status' => $response->status(),
+                    'error' => $errorMessage,
+                    'endpoint' => $endpoint,
+                ]);
+
+                return AiResponse::failure(
+                    "Anthropic API Error: {$errorMessage}",
+                    $this->getName(),
+                    $this->getModel(),
+                    $data
+                );
+            }
+
             $content = $data['content'][0]['text'] ?? '';
             $tokensUsed = isset($data['usage'])
                 ? ((int) ($data['usage']['input_tokens'] ?? 0) + (int) ($data['usage']['output_tokens'] ?? 0))
@@ -86,7 +111,12 @@ class AnthropicAiDriver extends AbstractAiDriver
                 raw: $data,
             );
         } catch (Throwable $e) {
-            Log::error('Anthropic AI Exception', ['message' => $e->getMessage()]);
+            Log::error('Anthropic AI HTTP Exception', [
+                'provider' => $this->getName(),
+                'model' => $this->getModel(),
+                'endpoint' => $endpoint,
+                'message' => $e->getMessage(),
+            ]);
 
             return AiResponse::failure(
                 "Anthropic Connection Exception: {$e->getMessage()}",

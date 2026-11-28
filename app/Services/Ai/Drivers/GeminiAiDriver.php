@@ -45,7 +45,9 @@ class GeminiAiDriver extends AbstractAiDriver
                 $errorData = $response->json();
                 $errorMessage = $errorData['error']['message'] ?? ($response->body() ?: 'Gemini API request failed.');
 
-                Log::error('Gemini AI API Error', [
+                Log::error('Gemini AI HTTP Error', [
+                    'provider' => $this->getName(),
+                    'model' => $this->getModel(),
                     'status' => $response->status(),
                     'error' => $errorMessage,
                     'endpoint' => $endpoint,
@@ -60,6 +62,28 @@ class GeminiAiDriver extends AbstractAiDriver
             }
 
             $data = $response->json() ?? [];
+
+            if (isset($data['error'])) {
+                $errorMessage = is_array($data['error'])
+                    ? ($data['error']['message'] ?? json_encode($data['error']))
+                    : (string) $data['error'];
+
+                Log::error('Gemini AI Response Error', [
+                    'provider' => $this->getName(),
+                    'model' => $this->getModel(),
+                    'status' => $response->status(),
+                    'error' => $errorMessage,
+                    'endpoint' => $endpoint,
+                ]);
+
+                return AiResponse::failure(
+                    "Gemini API Error: {$errorMessage}",
+                    $this->getName(),
+                    $this->getModel(),
+                    $data
+                );
+            }
+
             $content = $this->extractContent($data);
             $tokensUsed = $this->extractTokensUsed($data);
 
@@ -71,7 +95,12 @@ class GeminiAiDriver extends AbstractAiDriver
                 raw: $data,
             );
         } catch (Throwable $e) {
-            Log::error('Gemini AI Exception', ['message' => $e->getMessage()]);
+            Log::error('Gemini AI HTTP Exception', [
+                'provider' => $this->getName(),
+                'model' => $this->getModel(),
+                'endpoint' => $endpoint,
+                'message' => $e->getMessage(),
+            ]);
 
             return AiResponse::failure(
                 "Gemini Connection Exception: {$e->getMessage()}",

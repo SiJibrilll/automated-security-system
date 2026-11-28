@@ -65,6 +65,8 @@ class PollIncidentAiAnalysis extends Command
             return Command::SUCCESS;
         }
 
+        $attemptedCount = $limit > 0 ? min($pendingCount, $limit) : $pendingCount;
+
         $this->output->write('Running AI analysis on incidents... ');
         $analyses = $service->analyzePendingIncidents(
             limit: $limit,
@@ -72,6 +74,12 @@ class PollIncidentAiAnalysis extends Command
             includeFailed: $includeFailed
         );
         $this->output->writeln('done!');
+
+        if ($analyses->isEmpty()) {
+            $this->error('AI analysis failed for all pending incidents. Incidents remain unanalyzed; check the error logs for details.');
+
+            return Command::FAILURE;
+        }
 
         $this->table(
             ['Incident ID', 'Signature', 'Threat Level', 'False Positive', 'Status', 'Tokens'],
@@ -86,6 +94,11 @@ class PollIncidentAiAnalysis extends Command
         );
 
         $this->info("Successfully analyzed {$analyses->count()} incident(s).");
+
+        $failedCount = $attemptedCount - $analyses->count();
+        if ($failedCount > 0) {
+            $this->warn("{$failedCount} incident(s) could not be analyzed due to AI provider errors and remain unanalyzed. Check the error logs for details.");
+        }
 
         return Command::SUCCESS;
     }

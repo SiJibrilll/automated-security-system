@@ -17,16 +17,30 @@ class IncidentAnalysisService
 
     /**
      * Analyze an incident using the specified or default AI provider.
+     *
+     * Returns null when the AI provider fails so the incident remains unanalyzed.
      */
     public function analyze(
         Incident $incident,
         ?string $provider = null,
         ?string $customInstructions = null
-    ): IncidentAnalysis {
+    ): ?IncidentAnalysis {
         $prompt = $this->buildPrompt($incident, $customInstructions);
 
         $driver = $this->ai->driver($provider);
         $response = $driver->analyze($prompt);
+
+        if ($response->failed() || trim($response->content) === '') {
+            Log::error('AI incident analysis failed; incident left unanalyzed.', [
+                'incident_id' => $incident->id,
+                'incident_code' => $incident->incident_id,
+                'provider' => $response->provider,
+                'model' => $response->model,
+                'error' => $response->errorMessage ?: 'AI provider returned an empty response.',
+            ]);
+
+            return null;
+        }
 
         return $this->persistAnalysis($incident, $prompt, $response);
     }
@@ -76,9 +90,12 @@ class IncidentAnalysisService
 
         Log::info("AI Incident Polling: Found {$pendingIncidents->count()} new incident(s) to analyze.");
 
-        return $pendingIncidents->map(function (Incident $incident) use ($provider, $customInstructions) {
-            return $this->analyze($incident, $provider, $customInstructions);
-        });
+        return $pendingIncidents
+            ->map(function (Incident $incident) use ($provider, $customInstructions): ?IncidentAnalysis {
+                return $this->analyze($incident, $provider, $customInstructions);
+            })
+            ->filter()
+            ->values();
     }
 
     /**
@@ -160,19 +177,19 @@ PROMPT;
     ): IncidentAnalysis {
         $parsed = $response->json();
 
-        if ($response->failed() || $parsed === null) {
+        if ($parsed === null) {
             return $incident->analyses()->create([
                 'provider' => $response->provider,
                 'model' => $response->model,
-                'status' => $response->failed() ? 'failed' : 'completed',
+                'status' => 'completed',
                 'threat_level' => null,
                 'is_false_positive' => false,
                 'confidence_score' => null,
-                'summary' => $response->failed() ? 'AI analysis request failed' : 'AI analysis completed without structured JSON',
-                'detailed_analysis' => $response->failed() ? $response->errorMessage : $response->content,
+                'summary' => 'AI analysis completed without structured JSON',
+                'detailed_analysis' => $response->content,
                 'recommendations' => [],
                 'prompt' => $prompt->compilePrompt(),
-                'raw_response' => $response->raw ?: ['error' => $response->errorMessage, 'content' => $response->content],
+                'raw_response' => $response->raw ?: ['content' => $response->content],
                 'tokens_used' => $response->tokensUsed,
             ]);
         }

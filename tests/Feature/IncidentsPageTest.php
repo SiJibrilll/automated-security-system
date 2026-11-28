@@ -4,6 +4,7 @@ use App\Models\Incident;
 use App\Models\IncidentAnalysis;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -139,4 +140,30 @@ test('single incident can be analyzed on demand from table', function () {
 
     expect($incident->fresh()->analyses)->toHaveCount(1)
         ->and($incident->fresh()->latestAnalysis->status)->toBe('completed');
+});
+
+test('single incident remains unanalyzed when AI provider returns an HTTP error', function () {
+    config()->set('ai.default', 'gemini');
+    config()->set('ai.providers.gemini.api_key', 'test-gemini-key');
+
+    Http::fake([
+        'generativelanguage.googleapis.com/*' => Http::response([
+            'error' => [
+                'message' => 'Quota exceeded.',
+            ],
+        ], 429),
+    ]);
+
+    $user = User::factory()->create();
+    $incident = Incident::factory()->create(['incident_id' => 'INC-ON-DEMAND-ERR']);
+
+    $this->actingAs($user);
+
+    Livewire::test('incidents-index')
+        ->call('analyzeSingleIncident', $incident->id)
+        ->assertSet('stats.pending', 1)
+        ->assertSet('stats.analyzed', 0);
+
+    expect($incident->fresh()->analyses)->toBeEmpty();
+    $this->assertDatabaseEmpty('incident_analyses');
 });

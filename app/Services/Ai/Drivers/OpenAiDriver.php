@@ -66,20 +66,45 @@ class OpenAiDriver extends AbstractAiDriver
                 $errorData = $response->json();
                 $errorMessage = $errorData['error']['message'] ?? ($response->body() ?: 'OpenAI API request failed.');
 
-                Log::error('OpenAI API Error', [
+                Log::error('OpenAI HTTP Error', [
+                    'provider' => $this->getName(),
+                    'model' => $this->getModel(),
                     'status' => $response->status(),
                     'error' => $errorMessage,
+                    'endpoint' => $endpoint,
                 ]);
 
                 return AiResponse::failure(
                     "OpenAI API Error ({$response->status()}): {$errorMessage}",
                     $this->getName(),
                     $this->getModel(),
-                    $errorData ?? []
+                    is_array($errorData) ? $errorData : []
                 );
             }
 
             $data = $response->json() ?? [];
+
+            if (isset($data['error'])) {
+                $errorMessage = is_array($data['error'])
+                    ? ($data['error']['message'] ?? json_encode($data['error']))
+                    : (string) $data['error'];
+
+                Log::error('OpenAI Response Error', [
+                    'provider' => $this->getName(),
+                    'model' => $this->getModel(),
+                    'status' => $response->status(),
+                    'error' => $errorMessage,
+                    'endpoint' => $endpoint,
+                ]);
+
+                return AiResponse::failure(
+                    "OpenAI API Error: {$errorMessage}",
+                    $this->getName(),
+                    $this->getModel(),
+                    $data
+                );
+            }
+
             $content = $data['choices'][0]['message']['content'] ?? '';
             $tokensUsed = $data['usage']['total_tokens'] ?? null;
 
@@ -91,7 +116,12 @@ class OpenAiDriver extends AbstractAiDriver
                 raw: $data,
             );
         } catch (Throwable $e) {
-            Log::error('OpenAI Exception', ['message' => $e->getMessage()]);
+            Log::error('OpenAI HTTP Exception', [
+                'provider' => $this->getName(),
+                'model' => $this->getModel(),
+                'endpoint' => $endpoint,
+                'message' => $e->getMessage(),
+            ]);
 
             return AiResponse::failure(
                 "OpenAI Connection Exception: {$e->getMessage()}",
