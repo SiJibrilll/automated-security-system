@@ -180,6 +180,30 @@ test('incident analysis service analyzePendingIncidents processes unanalyzed inc
     expect(IncidentAnalysis::count())->toBe(2);
 });
 
+test('polling command leaves incidents unanalyzed when AI provider returns an HTTP error', function () {
+    config()->set('ai.providers.gemini.api_key', 'test-gemini-key');
+
+    Http::fake([
+        'generativelanguage.googleapis.com/*' => Http::response([
+            'error' => [
+                'message' => 'The model is overloaded. Please try again later.',
+            ],
+        ], 503),
+    ]);
+
+    $incident = Incident::factory()->create([
+        'incident_id' => 'INC-ERR-503',
+    ]);
+
+    $this->artisan('incidents:poll-analysis --provider=gemini')
+        ->expectsOutput('Found 1 new incident(s) waiting for AI analysis.')
+        ->expectsOutput('AI analysis failed for all pending incidents. Incidents remain unanalyzed; check the error logs for details.')
+        ->assertFailed();
+
+    $this->assertDatabaseEmpty('incident_analyses');
+    expect(Incident::unanalyzed()->whereKey($incident->id)->exists())->toBeTrue();
+});
+
 test('scheduled incident polling task is registered in scheduler', function () {
     $schedule = app(Schedule::class);
 

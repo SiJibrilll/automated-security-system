@@ -42,7 +42,7 @@ class AnalyzeIncidentJob implements ShouldQueue
     /**
      * Execute the job.
      */
-    public function handle(IncidentAnalysisService $service): IncidentAnalysis
+    public function handle(IncidentAnalysisService $service): ?IncidentAnalysis
     {
         Log::info("Processing AI incident analysis job for incident ID #{$this->incident->id} ({$this->incident->incident_id})");
 

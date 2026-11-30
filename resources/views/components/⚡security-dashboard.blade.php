@@ -110,7 +110,8 @@ new class extends Component
         if (trim($this->search) !== '') {
             $term = '%'.trim($this->search).'%';
             $query->where(function ($q) use ($term) {
-                $q->where('summary', 'like', $term)
+                $q->where('title', 'like', $term)
+                    ->orWhere('summary', 'like', $term)
                     ->orWhere('detailed_analysis', 'like', $term)
                     ->orWhereHas('incident', function ($iq) use ($term) {
                         $iq->where('signature', 'like', $term)
@@ -180,10 +181,17 @@ new class extends Component
 
         $processed = $service->analyzePendingIncidents(limit: 5);
 
-        Flux::toast(
-            variant: 'success',
-            text: "Berhasil! AI telah menganalisis {$processed->count()} insiden baru."
-        );
+        if ($processed->isEmpty()) {
+            Flux::toast(
+                variant: 'danger',
+                text: 'Gagal menganalisis insiden karena terjadi kesalahan pada layanan AI. Insiden tetap berstatus belum dianalisis.'
+            );
+        } else {
+            Flux::toast(
+                variant: 'success',
+                text: "Berhasil! AI telah menganalisis {$processed->count()} insiden baru."
+            );
+        }
 
         unset($this->stats);
         unset($this->analyses);
@@ -662,11 +670,20 @@ new class extends Component
                                 </span>
                             </div>
 
-                            {{-- Executive Summary (Bahasa Awam) --}}
+                            {{-- Title & Executive Summary (Bahasa Awam) --}}
                             <div class="mt-3.5">
-                                <h4 class="text-sm font-semibold text-zinc-900 dark:text-white leading-snug">
-                                    {{ $item->summary ?: 'Ringkasan insiden telah selesai dianalisis.' }}
-                                </h4>
+                                @if($item->title)
+                                    <h4 class="text-sm font-bold text-zinc-950 dark:text-white leading-snug">
+                                        {{ $item->title }}
+                                    </h4>
+                                    <p class="mt-1 text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                                        {{ $item->summary ?: 'Ringkasan insiden telah selesai dianalisis.' }}
+                                    </p>
+                                @else
+                                    <h4 class="text-sm font-semibold text-zinc-900 dark:text-white leading-snug">
+                                        {{ $item->summary ?: 'Ringkasan insiden telah selesai dianalisis.' }}
+                                    </h4>
+                                @endif
 
                                 {{-- Confidence score badge --}}
                                 <div class="mt-2 flex items-center gap-2">

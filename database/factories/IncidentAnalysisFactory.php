@@ -23,6 +23,7 @@ class IncidentAnalysisFactory extends Factory
             'provider' => 'gemini',
             'model' => 'gemini-2.5-flash',
             'status' => 'completed',
+            'title' => fake()->sentence(5),
             'threat_level' => fake()->randomElement(['critical', 'high', 'medium', 'low', 'info']),
             'is_false_positive' => fake()->boolean(20),
             'confidence_score' => fake()->randomFloat(2, 0.70, 0.99),

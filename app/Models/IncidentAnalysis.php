@@ -22,6 +22,7 @@ class IncidentAnalysis extends Model
         'provider',
         'model',
         'status',
+        'title',
         'threat_level',
         'is_false_positive',
         'confidence_score',
