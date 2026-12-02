@@ -187,3 +187,70 @@ test('incidents table displays AI generated title when incident signature is mis
         ->assertSee('Indikasi Pergerakan Lateral SMB ke Server Database')
         ->assertDontSee('Aktivitas Keamanan Tanpa Judul');
 });
+
+test('incidents table search filters by incident id, numeric id, ip address, ip with port, and AI title', function () {
+    $user = User::factory()->create();
+
+    $first = Incident::factory()->create([
+        'incident_id' => 'INC-SEARCH-001',
+        'hypervisor' => 'proxmox-node-01',
+        'signature' => 'ET EXPLOIT Remote Code Execution',
+        'incident_json' => [
+            'source_ip' => '185.220.101.42',
+            'destination_ip' => '10.20.10.14',
+            'destination_port' => 443,
+            'protocol' => 'TCP',
+        ],
+    ]);
+
+    IncidentAnalysis::factory()->create([
+        'incident_id' => $first->id,
+        'status' => 'completed',
+        'title' => 'Upaya Eksekusi Perintah Jarak Jauh',
+        'summary' => 'Terdeteksi percobaan RCE dari IP berbahaya.',
+    ]);
+
+    $second = Incident::factory()->create([
+        'id' => 9876,
+        'incident_id' => 'INC-SEARCH-002',
+        'hypervisor' => 'esxi-cluster-prod',
+        'signature' => 'ET SCAN SSH Brute Force',
+        'incident_json' => [
+            'source_ip' => '91.240.118.172',
+            'destination_ip' => '10.20.10.5',
+            'destination_port' => 22,
+            'protocol' => 'TCP',
+        ],
+    ]);
+
+    $this->actingAs($user);
+
+    Livewire::test('incidents-index')
+        // Search by incident_id
+        ->set('search', 'INC-SEARCH-001')
+        ->assertSee('INC-SEARCH-001')
+        ->assertDontSee('INC-SEARCH-002')
+        // Search by numeric database ID (with and without #)
+        ->set('search', '9876')
+        ->assertSee('INC-SEARCH-002')
+        ->assertDontSee('INC-SEARCH-001')
+        ->set('search', "#{$first->id}")
+        ->assertSee('INC-SEARCH-001')
+        ->assertDontSee('INC-SEARCH-002')
+        // Search by IP address
+        ->set('search', '91.240.118.172')
+        ->assertSee('INC-SEARCH-002')
+        ->assertDontSee('INC-SEARCH-001')
+        // Search by IP:port tuple
+        ->set('search', '10.20.10.14:443')
+        ->assertSee('INC-SEARCH-001')
+        ->assertDontSee('INC-SEARCH-002')
+        // Search by AI analysis title
+        ->set('search', 'Eksekusi Perintah')
+        ->assertSee('INC-SEARCH-001')
+        ->assertDontSee('INC-SEARCH-002')
+        // Reset filters
+        ->call('resetFilters')
+        ->assertSee('INC-SEARCH-001')
+        ->assertSee('INC-SEARCH-002');
+});

@@ -95,9 +95,10 @@ COPY --from=vendor /app/vendor ./vendor
 # Copy built frontend assets from frontend stage
 COPY --from=frontend /app/public/build ./public/build
 
-# Dump autoload & package discovery
+# Dump autoload, package discovery & prebake Livewire frontend assets
 RUN composer dump-autoload --optimize --no-dev --classmap-authoritative \
-    && php artisan package:discover --ansi
+    && php artisan package:discover --ansi \
+    && php artisan livewire:publish --assets --ansi
 
 # Entrypoint script
 COPY docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh

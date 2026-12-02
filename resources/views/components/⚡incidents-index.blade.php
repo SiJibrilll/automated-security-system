@@ -41,21 +41,25 @@ new class extends Component
     public function updatedSearch(): void
     {
         $this->resetPage();
+        unset($this->incidents);
     }
 
     public function updatedSeverity(): void
     {
         $this->resetPage();
+        unset($this->incidents);
     }
 
     public function updatedAiStatus(): void
     {
         $this->resetPage();
+        unset($this->incidents);
     }
 
     public function updatedHypervisor(): void
     {
         $this->resetPage();
+        unset($this->incidents);
     }
 
     public function sortBy(string $field): void
@@ -68,6 +72,7 @@ new class extends Component
         }
 
         $this->resetPage();
+        unset($this->incidents);
     }
 
     /**
@@ -117,13 +122,35 @@ new class extends Component
         $query = Incident::query()
             ->with(['latestAnalysis']);
 
-        if (trim($this->search) !== '') {
-            $term = '%'.trim($this->search).'%';
-            $query->where(function ($q) use ($term) {
+        $rawSearch = trim($this->search);
+
+        if ($rawSearch !== '') {
+            $term = '%'.$rawSearch.'%';
+            $numericId = ltrim($rawSearch, '#');
+
+            $query->where(function ($q) use ($term, $rawSearch, $numericId) {
                 $q->where('incident_id', 'like', $term)
                     ->orWhere('signature', 'like', $term)
                     ->orWhere('hypervisor', 'like', $term)
-                    ->orWhere('incident_json', 'like', $term);
+                    ->orWhere('incident_json', 'like', $term)
+                    ->orWhereHas('analyses', function ($aq) use ($term) {
+                        $aq->where('title', 'like', $term)
+                            ->orWhere('summary', 'like', $term);
+                    });
+
+                if ($numericId !== '' && ctype_digit($numericId)) {
+                    $q->orWhere('id', (int) $numericId);
+                }
+
+                if (preg_match('/^([^:\s]+):(\d+)$/', $rawSearch, $matches) === 1) {
+                    $ipTerm = '%'.$matches[1].'%';
+                    $portTerm = '%'.$matches[2].'%';
+
+                    $q->orWhere(function ($ipPortQuery) use ($ipTerm, $portTerm) {
+                        $ipPortQuery->where('incident_json', 'like', $ipTerm)
+                            ->where('incident_json', 'like', $portTerm);
+                    });
+                }
             });
         }
 
@@ -236,6 +263,7 @@ new class extends Component
         $this->aiStatus = 'all';
         $this->hypervisor = 'all';
         $this->resetPage();
+        unset($this->incidents);
     }
 };
 ?>
@@ -443,7 +471,7 @@ new class extends Component
                                 $analysis = $incident->latestAnalysis;
                                 $sev = strtolower($incident->severity_label ?? 'info');
                             @endphp
-                            <tr class="hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40 transition-colors">
+                            <tr wire:key="incident-{{ $incident->id }}" class="hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40 transition-colors">
                                 {{-- 1. Timestamp --}}
                                 <td class="py-3 px-4 whitespace-nowrap">
                                     <div class="font-medium text-zinc-900 dark:text-white">
