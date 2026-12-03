@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Jobs\AnalyzeIncidentJob;
 use App\Models\Incident;
+use App\Services\Ai\AiSettingsService;
 use App\Services\Ai\IncidentAnalysisService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -31,9 +32,11 @@ class PollIncidentAiAnalysis extends Command
      */
     public function pollOnce(IncidentAnalysisService $service): int
     {
+        $pollingConfig = app(AiSettingsService::class)->getPollingConfig();
+
         $limit = $this->option('limit') !== null
             ? (int) $this->option('limit')
-            : (int) config('ai.polling.batch_limit', 10);
+            : $pollingConfig['batch_limit'];
 
         $provider = $this->option('provider') ? (string) $this->option('provider') : null;
         $includeFailed = (bool) $this->option('include-failed');
@@ -108,7 +111,8 @@ class PollIncidentAiAnalysis extends Command
      */
     protected function runDaemon(IncidentAnalysisService $service): int
     {
-        $interval = (int) ($this->option('interval') ?: config('ai.polling.interval', 5));
+        $pollingConfig = app(AiSettingsService::class)->getPollingConfig();
+        $interval = (int) ($this->option('interval') ?: $pollingConfig['interval']);
         if ($interval < 1) {
             $interval = 5;
         }

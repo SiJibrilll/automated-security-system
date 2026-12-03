@@ -16,6 +16,9 @@
                 <flux:navbar.item icon="document-text" :href="route('incidents.index')" :current="request()->routeIs('incidents.*')" wire:navigate>
                     {{ __('Data Insiden') }}
                 </flux:navbar.item>
+                <flux:navbar.item icon="cpu-chip" :href="route('ai-settings.index')" :current="request()->routeIs('ai-settings.*')" wire:navigate>
+                    {{ __('Pengaturan AI') }}
+                </flux:navbar.item>
             </flux:navbar>
 
             <flux:spacer />
@@ -37,6 +40,9 @@
                     </flux:sidebar.item>
                     <flux:sidebar.item icon="document-text" :href="route('incidents.index')" :current="request()->routeIs('incidents.*')" wire:navigate>
                         {{ __('Data Insiden') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="cpu-chip" :href="route('ai-settings.index')" :current="request()->routeIs('ai-settings.*')" wire:navigate>
+                        {{ __('Pengaturan AI') }}
                     </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>

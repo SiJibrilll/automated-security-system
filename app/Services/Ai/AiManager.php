@@ -9,6 +9,7 @@ use App\Services\Ai\Drivers\MockAiDriver;
 use App\Services\Ai\Drivers\OpenAiDriver;
 use App\Services\Ai\DTOs\AiPrompt;
 use App\Services\Ai\DTOs\AiResponse;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Manager;
 
 /**
@@ -16,21 +17,38 @@ use Illuminate\Support\Manager;
  */
 class AiManager extends Manager
 {
+    protected ?string $resolvedSettingsVersion = null;
+
+    public function __construct(
+        Container $container,
+        protected AiSettingsService $settings
+    ) {
+        parent::__construct($container);
+    }
+
     /**
      * Get the default driver name.
      */
     public function getDefaultDriver(): string
     {
-        return (string) $this->config->get('ai.default', 'gemini');
+        return $this->settings->getDefaultProvider();
     }
 
     /**
-     * Get a driver instance.
+     * Get a driver instance, automatically refreshing cached drivers if AI settings changed.
      *
      * @param  string|null  $driver
      */
     public function driver($driver = null): AiProviderContract
     {
+        $currentVersion = $this->settings->version();
+
+        if ($this->resolvedSettingsVersion !== null && $this->resolvedSettingsVersion !== $currentVersion) {
+            $this->forgetDrivers();
+        }
+
+        $this->resolvedSettingsVersion = $currentVersion;
+
         return parent::driver($driver);
     }
 
@@ -39,9 +57,7 @@ class AiManager extends Manager
      */
     public function createGeminiDriver(): GeminiAiDriver
     {
-        $config = (array) $this->config->get('ai.providers.gemini', []);
-
-        return new GeminiAiDriver($config);
+        return new GeminiAiDriver($this->settings->getProviderConfig('gemini'));
     }
 
     /**
@@ -49,9 +65,7 @@ class AiManager extends Manager
      */
     public function createAnthropicDriver(): AnthropicAiDriver
     {
-        $config = (array) $this->config->get('ai.providers.anthropic', []);
-
-        return new AnthropicAiDriver($config);
+        return new AnthropicAiDriver($this->settings->getProviderConfig('anthropic'));
     }
 
     /**
@@ -59,9 +73,7 @@ class AiManager extends Manager
      */
     public function createOpenaiDriver(): OpenAiDriver
     {
-        $config = (array) $this->config->get('ai.providers.openai', []);
-
-        return new OpenAiDriver($config);
+        return new OpenAiDriver($this->settings->getProviderConfig('openai'));
     }
 
     /**
@@ -69,9 +81,22 @@ class AiManager extends Manager
      */
     public function createMockDriver(): MockAiDriver
     {
-        $config = (array) $this->config->get('ai.providers.mock', []);
+        return new MockAiDriver($this->settings->getProviderConfig('mock'));
+    }
 
-        return new MockAiDriver($config);
+    /**
+     * Create a one-off driver instance with custom configuration (e.g. for connection testing).
+     *
+     * @param  array<string, mixed>  $config
+     */
+    public function makeDriverWithConfig(string $provider, array $config): AiProviderContract
+    {
+        return match ($provider) {
+            'gemini' => new GeminiAiDriver($config),
+            'anthropic' => new AnthropicAiDriver($config),
+            'openai' => new OpenAiDriver($config),
+            default => new MockAiDriver($config),
+        };
     }
 
     /**

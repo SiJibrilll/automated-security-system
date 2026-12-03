@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Ai\AiSettingsService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -18,8 +19,10 @@ Artisan::command('inspire', function () {
 | to preserve API tokens and avoid unnecessary network calls.
 |
 */
-if (config('ai.polling.enabled', true)) {
-    $interval = (int) config('ai.polling.interval', 5);
+$pollingConfig = app(AiSettingsService::class)->getPollingConfig();
+
+if ($pollingConfig['enabled']) {
+    $interval = $pollingConfig['interval'];
 
     $task = Schedule::command('incidents:poll-analysis')
         ->withoutOverlapping(30)
